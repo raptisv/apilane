@@ -753,7 +753,7 @@ export class EmailResetPasswordRequest extends ApilaneRequestBase {
 
     /**
      * @param {string} token
-     * @param {string} newPassword - 8 to 100 characters.
+     * @param {string} newPassword - 8 to 400 characters.
      */
     constructor(token, newPassword) {
         super(null, 'Email', 'ResetPassword');
@@ -763,7 +763,7 @@ export class EmailResetPasswordRequest extends ApilaneRequestBase {
 
     /**
      * @param {string} token
-     * @param {string} newPassword - 8 to 100 characters.
+     * @param {string} newPassword - 8 to 400 characters.
      * @returns {EmailResetPasswordRequest}
      */
     static new(token, newPassword) {
@@ -809,6 +809,39 @@ export class AccountUpdateRequest extends ApilaneRequestBase {
     /** @returns {AccountUpdateRequest} */
     static new() {
         return new AccountUpdateRequest();
+    }
+}
+
+/**
+ * Change-password request builder. Requires authentication (withAuthToken or withSigning);
+ * the current password is verified server-side before the new one is stored.
+ */
+export class AccountChangePasswordRequest extends ApilaneRequestBase {
+    #currentPassword;
+    #newPassword;
+
+    /**
+     * @param {string} currentPassword - The user's current password.
+     * @param {string} newPassword - The new password (8 to 400 characters).
+     */
+    constructor(currentPassword, newPassword) {
+        super(null, 'Account', 'ChangePassword');
+        this.#currentPassword = currentPassword;
+        this.#newPassword = newPassword;
+    }
+
+    /**
+     * @param {string} currentPassword
+     * @param {string} newPassword
+     * @returns {AccountChangePasswordRequest}
+     */
+    static new(currentPassword, newPassword) {
+        return new AccountChangePasswordRequest(currentPassword, newPassword);
+    }
+
+    /** @internal Body expected by the API's Account/ChangePassword endpoint. */
+    _getBody() {
+        return { Password: this.#currentPassword, NewPassword: this.#newPassword };
     }
 }
 
@@ -2241,6 +2274,17 @@ export class ApilaneService {
      */
     async accountUpdate(request, updateItem, signal) {
         return this.#putJson(request, updateItem, signal);
+    }
+
+    /**
+     * Changes the current user's password. The current password is verified server-side;
+     * the new password must be 8 to 400 characters.
+     * @param {AccountChangePasswordRequest} request
+     * @param {AbortSignal} [signal]
+     * @returns {Promise<ApilaneResult<boolean>>} True when the password was changed.
+     */
+    async accountChangePassword(request, signal) {
+        return this.#putJson(request, request._getBody(), signal, (text) => String(text).trim().toLowerCase() === 'true');
     }
 
     /**

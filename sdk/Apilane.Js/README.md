@@ -92,6 +92,7 @@ import {
     AccountRenewAuthTokenRequest,
     AccountUserDataRequest,
     AccountUpdateRequest,
+    AccountChangePasswordRequest,
 } from './apilane.js';
 
 // Login
@@ -116,6 +117,11 @@ const updated = await apilane.accountUpdate(
     { FirstName: 'Ann' }
 );
 
+// Change password (current password is verified; new password must be 8-400 characters)
+const changed = await apilane.accountChangePassword(
+    AccountChangePasswordRequest.new('pass123', 'a-much-longer-passphrase').withAuthToken(authToken)
+);
+
 // Renew token: same response as login ({ AuthToken, AuthTokenID, User }); the old token stops working
 const renewed = await apilane.accountRenewAuthToken(
     AccountRenewAuthTokenRequest.new().withAuthToken(authToken)
@@ -136,7 +142,7 @@ import { EmailConfirmEmailRequest, EmailResetPasswordRequest } from './apilane.j
 
 const confirmed = await apilane.emailConfirmEmail(EmailConfirmEmailRequest.new(token));
 
-// 8 to 100 characters; an unknown or expired token is a VALIDATION error for Token
+// 8 to 400 characters; an unknown or expired token is a VALIDATION error for Token
 const reset = await apilane.emailResetPassword(EmailResetPasswordRequest.new(token, newPassword));
 ```
 
@@ -412,6 +418,7 @@ const ts = dateToUnixTimestampSeconds(new Date());
 | `AccountRenewAuthTokenAsync()` | `accountRenewAuthToken()` |
 | `GetAccountUserDataAsync<T>()` | `getAccountUserData()` |
 | `AccountUpdateAsync<T>()` | `accountUpdate()` |
+| `AccountChangePasswordAsync()` | `accountChangePassword()` |
 | `GetDataAsync<T>()` | `getData()` |
 | `GetDataByIdAsync<T>()` | `getDataById()` |
 | `GetAllDataAsync<T>()` | `getAllData()` |

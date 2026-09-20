@@ -46,7 +46,7 @@ namespace Apilane.Api.Controllers
             public string? Token { get; set; }
 
             /// <summary>
-            /// The new password: 8 to 100 characters.
+            /// The new password: 8 to 400 characters.
             /// </summary>
             public string? Password { get; set; }
         }

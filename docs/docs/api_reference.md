@@ -129,7 +129,7 @@ Authorization: Bearer {authToken}
 { "Password": "currentPassword", "NewPassword": "newPassword" }
 ```
 
-`Password` must be the current password, otherwise the call answers `VALIDATION`. `NewPassword` must have 8 to 20 characters (`VALIDATION` otherwise). Success invalidates all of the user's existing auth tokens, including this request's token, and outstanding password-reset links. Sign in again with the new password.
+`Password` must be the current password, otherwise the call answers `VALIDATION`. `NewPassword` must have 8 to 400 characters (`VALIDATION` otherwise). Success invalidates all of the user's existing auth tokens, including this request's token, and outstanding password-reset links. Sign in again with the new password.
 
 **Response:** `true`.
 
@@ -607,7 +607,7 @@ Content-Type: application/json
 | Code | Property | When |
 |---|---|---|
 | `REQUIRED` | `Password` or `Token` | The value is missing |
-| `VALIDATION` | `Password` | The password has fewer than 8 or more than 100 characters. The token is not spent: send again with another password |
+| `VALIDATION` | `Password` | The password has fewer than 8 or more than 400 characters. The token is not spent: send again with another password |
 | `VALIDATION` | `Token` | The token is unknown, expired (24 hours) or already used |
 | `RATE_LIMIT_EXCEEDED` | | More than 60 calls a minute for the application |
 

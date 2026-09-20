@@ -4,7 +4,7 @@ description: "Use Apilane from .NET with the Apilane.Net NuGet package: setup, a
 
 # SDK (.NET)
 
-Apilane offers a .NET SDK that simplifies integration with the Apilane API. It provides a type-safe, builder-pattern interface for the account, data, transaction, file, stats, custom endpoint and schema calls. Changing a password and downloading a file are not wrapped: call [Change Password](../api_reference.md#change-password) and [Download File](../api_reference.md#download-file) over HTTP. The two email calls are available as URL builders, see [URL Helpers](#url-helpers).
+Apilane offers a .NET SDK that simplifies integration with the Apilane API. It provides a type-safe, builder-pattern interface for the account, data, transaction, file, stats, custom endpoint and schema calls. Downloading a file is not wrapped: call [Download File](../api_reference.md#download-file) over HTTP. The two email calls are available as URL builders, see [URL Helpers](#url-helpers).
 
 [![NuGet](https://img.shields.io/nuget/v/Apilane.Net.svg?style=flat&label=Apilane.Net)](https://www.nuget.org/packages/Apilane.Net)
 
@@ -170,6 +170,22 @@ var updateResponse = await _apilaneService.AccountUpdateAsync<AppUser>(
     AccountUpdateRequest.New()
         .WithAuthToken(authToken),
     new { Firstname = "John", Lastname = "Doe" });
+```
+
+### Change Password
+
+The current password is verified before the new one is stored. The new password must be 8 to 400 characters.
+
+```csharp
+var changePasswordResponse = await _apilaneService.AccountChangePasswordAsync(
+    AccountChangePasswordRequest.New(new ChangePasswordItem
+    {
+        Password = "current-password",
+        NewPassword = "a-much-longer-passphrase"
+    })
+    .WithAuthToken(authToken));
+
+bool changed = changePasswordResponse.Value;
 ```
 
 ### Renew Auth Token
@@ -536,7 +552,7 @@ A template can hold the token of the email alone: `{confirmation_token}` or `{re
 var confirmed = await _apilaneService.EmailConfirmEmailAsync(
     EmailConfirmEmailRequest.New(token));
 
-// Set a new password (8 to 100 characters)
+// Set a new password (8 to 400 characters)
 var reset = await _apilaneService.EmailResetPasswordAsync(
     EmailResetPasswordRequest.New(token, newPassword));
 

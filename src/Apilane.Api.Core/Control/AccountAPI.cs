@@ -536,14 +536,14 @@ namespace Apilane.Api.Core
                 throw new ApilaneException(AppErrors.REQUIRED, null, "Password");
             }
 
-            if (newPassword.Length < Globals.MinResetPasswordLength)
+            if (newPassword.Length < PasswordPolicy.MinimumLength)
             {
-                throw new ApilaneException(AppErrors.VALIDATION, $"The Password must be at least {Globals.MinResetPasswordLength} characters long.", "Password");
+                throw new ApilaneException(AppErrors.VALIDATION, $"The Password must be at least {PasswordPolicy.MinimumLength} characters long.", "Password");
             }
 
-            if (newPassword.Length > Globals.MaxResetPasswordLength)
+            if (newPassword.Length > PasswordPolicy.MaximumLength)
             {
-                throw new ApilaneException(AppErrors.VALIDATION, $"The Password must be at most {Globals.MaxResetPasswordLength} characters long.", "Password");
+                throw new ApilaneException(AppErrors.VALIDATION, $"The Password must be at most {PasswordPolicy.MaximumLength} characters long.", "Password");
             }
 
             if (string.IsNullOrWhiteSpace(resetToken))
@@ -604,14 +604,11 @@ namespace Apilane.Api.Core
                 throw new ApilaneException(AppErrors.REQUIRED, null, nameof(newPassword));
             }
 
-            if (newPassword.Length < 8)
+            // Same length rule as registration, reset and Data/Put on Users (PasswordPolicy).
+            var passwordProblem = PasswordPolicy.Validate(newPassword);
+            if (passwordProblem is not null)
             {
-                throw new ApilaneException(AppErrors.VALIDATION, "Minimum 8 characters", nameof(newPassword));
-            }
-
-            if (newPassword.Length > 20)
-            {
-                throw new ApilaneException(AppErrors.VALIDATION, "Maximum 20 characters", nameof(newPassword));
+                throw new ApilaneException(AppErrors.VALIDATION, passwordProblem, nameof(newPassword));
             }
 
             return await ResetPasswordAsync(application, currentUser.ID, newPassword);
