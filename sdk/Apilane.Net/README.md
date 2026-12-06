@@ -125,8 +125,7 @@ key id, recomputes the signature, and rejects requests outside a small clock-ske
 - **Custom Endpoints** — Execute custom SQL with typed responses
 - **Schema** — Retrieve entity schema definitions
 
-Changing a password and downloading a file have no method: call `PUT /api/Account/ChangePassword`
-and `GET /api/Files/Download` over HTTP (see the [REST API reference](https://docs.apilane.com/api_reference/)).
+Downloading a file has no method: call `GET /api/Files/Download` over HTTP (see the [REST API reference](https://docs.apilane.com/api_reference/)).
 
 ## Requirements
 

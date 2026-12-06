@@ -28,7 +28,7 @@ namespace Apilane.Net.Services
 
         /// <summary>
         /// Sets a new password with the token of the reset email (the value of the
-        /// <c>{reset_password_token}</c> placeholder). The password has 8 to 100 characters. A successful reset
+        /// <c>{reset_password_token}</c> placeholder). The password has 8 to 400 characters. A successful reset
         /// ends all the sessions of the user and invalidates all the reset links. An unknown or expired token
         /// is a VALIDATION error for the property Token; a password that is too short or too long, for the
         /// property Password.

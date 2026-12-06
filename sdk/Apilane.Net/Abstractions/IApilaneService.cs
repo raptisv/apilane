@@ -15,6 +15,7 @@ namespace Apilane.Net.Abstractions
         Task<Either<long, ApilaneError>> AccountRegisterAsync(AccountRegisterRequest request, CancellationToken cancellationToken = default);
         Task<Either<AccountLoginResponse<T>, ApilaneError>> AccountRenewAuthTokenAsync<T>(AccountRenewAuthTokenRequest request, CancellationToken cancellationToken = default) where T : IApiUser;
         Task<Either<T, ApilaneError>> AccountUpdateAsync<T>(AccountUpdateRequest request, object updateItem, CancellationToken cancellationToken = default) where T : IApiUser;
+        Task<Either<bool, ApilaneError>> AccountChangePasswordAsync(AccountChangePasswordRequest request, CancellationToken cancellationToken = default);
         Task<Either<bool, ApilaneError>> EmailConfirmEmailAsync(EmailConfirmEmailRequest request, CancellationToken cancellationToken = default);
         Task<Either<bool, ApilaneError>> EmailResetPasswordAsync(EmailResetPasswordRequest request, CancellationToken cancellationToken = default);
         Task<Either<long[], ApilaneError>> DeleteDataAsync(DataDeleteRequest request, CancellationToken cancellationToken = default);

@@ -100,7 +100,7 @@ The link in the email leads to a page of the API server. To handle the flow in y
 | Confirm the email | `{confirmation_token}` | `POST /api/Email/ConfirmEmail` with `{ "Token" }` | `EmailConfirmEmailAsync` / `emailConfirmEmail` |
 | Reset the password | `{reset_password_token}` | `POST /api/Email/ResetPassword` with `{ "Token", "Password" }` | `EmailResetPasswordAsync` / `emailResetPassword` |
 
-Both answer `"OK"` or the usual error (`{ "Code", "Message", "Property" }`): an unknown or expired token is `VALIDATION` for `Token`, and a new password of fewer than 8 or more than 100 characters is `VALIDATION` for `Password`, with the words of the ready-made page. Both are anonymous, need the application token, and allow 60 calls per minute per application. See the [REST API reference](../api_reference.md#confirm-email-with-a-token).
+Both answer `"OK"` or the usual error (`{ "Code", "Message", "Property" }`): an unknown or expired token is `VALIDATION` for `Token`, and a new password of fewer than 8 or more than 400 characters is `VALIDATION` for `Password`, with the words of the ready-made page. Both are anonymous, need the application token, and allow 60 calls per minute per application. See the [REST API reference](../api_reference.md#confirm-email-with-a-token).
 
 !!!warning "A token in your own link"
     The token is a one-time secret. Put it in the address of a page of yours only to read it there and send it straight to the endpoint; do not log it, and keep it out of the `Referer` of other sites. The API server never logs it: the subject of a mail is logged with a token replaced by `[token]`.
@@ -195,7 +195,7 @@ sequenceDiagram
 3. The reset URL is built as: `{ServerUrl}/App/{appToken}/Account/Manage/ResetPassword?Token={resetToken}`
 4. The `{reset_password_url}` placeholder is replaced in the email template
 5. The email is sent to the user
-6. The user follows the link and fills in a form with their **email address**, the new password (8 to 100 characters) and its confirmation. The password is changed only when the address is the one the link was sent to
+6. The user follows the link and fills in a form with their **email address**, the new password (8 to 400 characters) and its confirmation. The password is changed only when the address is the one the link was sent to
 
 There are two ways to start a reset: call the endpoint from your own screen, or send the user to the ready-made page `{ServerUrl}/App/{appToken}/Account/Manage/ForgotPassword` (shown on the **Security** tab, card **Forgot password**), where they type their address. Both send the Reset password email, and both ask for the same limit (see the note below).
 

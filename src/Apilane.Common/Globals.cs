@@ -12,6 +12,11 @@
 
         public const string EntityHistoryDataColumn = "Data";
 
+        // System entity/column names that need special handling in shared code.
+        public const string UsersEntityName = "Users";
+
+        public const string PasswordColumn = "Password";
+
         public const string EncryptionKey = "dbws_!_@";
 
         public const string DateTimeMsFormat = "yyyy-MM-dd HH:mm:ss.fff";
@@ -62,12 +67,5 @@
         // The longest an email address can be (RFC 5321). The endpoints that send a mail on request refuse
         // anything longer before they keep it as the key of a rate limit.
         public const int MaxEmailLength = 254;
-
-        /// <summary>
-        /// The length of a new password set through a reset link: the ready-made reset page and the
-        /// Email/ResetPassword endpoint share it.
-        /// </summary>
-        public const int MinResetPasswordLength = 8;
-        public const int MaxResetPasswordLength = 100;
     }
 }

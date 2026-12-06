@@ -81,27 +81,45 @@ namespace Apilane.Api.Core
                 loginName = GetLoginRateLimitName(email);
                 await EnforceLoginRateLimitAsync(application.Token, loginName);
 
-                drUser = await GetUserByEmailAndPasswordAsync(application, email, password);
+                drUser = await GetUserByPropertyAsync(nameof(Users.Email), email);
             }
             else if (!string.IsNullOrWhiteSpace(username))
             {
                 loginName = GetLoginRateLimitName(username);
                 await EnforceLoginRateLimitAsync(application.Token, loginName);
 
-                drUser = await GetUserByNameAndPasswordAsync(application, username, password);
+                drUser = await GetUserByPropertyAsync(nameof(Users.Username), username);
             }
             else // If both email and user name are missing
             {
                 throw new ApilaneException(AppErrors.REQUIRED, "User name or email is required to login", nameof(email));
             }
 
-            if (drUser is null)
+            // Verify the password in code, never in SQL: stored values are one-way hashes, or the
+            // legacy reversible format for users that have not logged in since the upgrade.
+            if (drUser is null ||
+                !PasswordHasher.VerifyAny(password, Utils.GetString(drUser[nameof(Users.Password)]), application.EncryptionKey, out var needsRehash))
             {
                 throw new ApilaneException(AppErrors.ERROR, "Invalid login attempt");
             }
 
             // The limit is on the attempts since the last success: a user who signs in often is never held up by it
             ApplicationRateLimiter.GetOrCreate(application.Token).Reset(loginName, LoginRateLimitEndpoint, LoginRateLimitAction);
+
+            if (needsRehash)
+            {
+                // Transparently migrate the legacy value to a one-way hash on first successful login.
+                await _dataStore.UpdateDataAsync(
+                    nameof(Users),
+                    new Dictionary<string, object?>()
+                    {
+                        { nameof(Users.Password), PasswordHasher.Hash(password) }
+                    },
+                    new FilterData(nameof(Users.ID), FilterData.FilterOperators.equal, Utils.GetLong(drUser[nameof(Users.ID)]), PropertyType.Number));
+            }
+
+            drUser = ClearUserData(application, drUser)
+                ?? throw new ApilaneException(AppErrors.ERROR, "Invalid login attempt");
 
             if (!application.AllowLoginUnconfirmedEmail)
             {
@@ -518,14 +536,14 @@ namespace Apilane.Api.Core
                 throw new ApilaneException(AppErrors.REQUIRED, null, "Password");
             }
 
-            if (newPassword.Length < Globals.MinResetPasswordLength)
+            if (newPassword.Length < PasswordPolicy.MinimumLength)
             {
-                throw new ApilaneException(AppErrors.VALIDATION, $"The Password must be at least {Globals.MinResetPasswordLength} characters long.", "Password");
+                throw new ApilaneException(AppErrors.VALIDATION, $"The Password must be at least {PasswordPolicy.MinimumLength} characters long.", "Password");
             }
 
-            if (newPassword.Length > Globals.MaxResetPasswordLength)
+            if (newPassword.Length > PasswordPolicy.MaximumLength)
             {
-                throw new ApilaneException(AppErrors.VALIDATION, $"The Password must be at most {Globals.MaxResetPasswordLength} characters long.", "Password");
+                throw new ApilaneException(AppErrors.VALIDATION, $"The Password must be at most {PasswordPolicy.MaximumLength} characters long.", "Password");
             }
 
             if (string.IsNullOrWhiteSpace(resetToken))
@@ -569,13 +587,14 @@ namespace Apilane.Api.Core
 
             // The authenticated user is deliberately sanitized and cached. Read the current stored
             // credential, or a previous password could still be accepted after it has been changed.
+            // It is a one-way hash, or the legacy value for users that have not logged in since the upgrade.
             var user = await _dataStore.GetDataByIdAsync(
                 nameof(Users), currentUser.ID, new List<string> { nameof(Users.Password) });
             var storedPassword = user is not null && user.TryGetValue(nameof(Users.Password), out var value)
                 ? Utils.GetString(value)
                 : null;
 
-            if (!SecureCompare.AreEqual(storedPassword, application.EncryptionKey.ApplicationEncrypt(currentPassword)))
+            if (!PasswordHasher.VerifyAny(currentPassword, storedPassword, application.EncryptionKey, out _))
             {
                 throw new ApilaneException(AppErrors.VALIDATION, "Invalid password", nameof(currentPassword));
             }
@@ -585,14 +604,11 @@ namespace Apilane.Api.Core
                 throw new ApilaneException(AppErrors.REQUIRED, null, nameof(newPassword));
             }
 
-            if (newPassword.Length < 8)
+            // Same length rule as registration, reset and Data/Put on Users (PasswordPolicy).
+            var passwordProblem = PasswordPolicy.Validate(newPassword);
+            if (passwordProblem is not null)
             {
-                throw new ApilaneException(AppErrors.VALIDATION, "Minimum 8 characters", nameof(newPassword));
-            }
-
-            if (newPassword.Length > 20)
-            {
-                throw new ApilaneException(AppErrors.VALIDATION, "Maximum 20 characters", nameof(newPassword));
+                throw new ApilaneException(AppErrors.VALIDATION, passwordProblem, nameof(newPassword));
             }
 
             return await ResetPasswordAsync(application, currentUser.ID, newPassword);
@@ -604,7 +620,7 @@ namespace Apilane.Api.Core
                 nameof(Users),
                 new Dictionary<string, object?>()
                 {
-                    { nameof(Users.Password), application.EncryptionKey.ApplicationEncrypt(newPassword) }
+                    { nameof(Users.Password), PasswordHasher.Hash(newPassword) }
                 },
                 new FilterData(nameof(Users.ID), FilterData.FilterOperators.equal, userId, PropertyType.Number));
 
@@ -708,40 +724,22 @@ namespace Apilane.Api.Core
             }
         }
 
-        private async Task<Dictionary<string, object?>?> GetUserByEmailAndPasswordAsync(
-            DBWS_Application application,
-            string userEmail,
-            string userPassword)
+        /// <summary>
+        /// Loads the raw user row (including the stored password value) matching the given
+        /// identifying property. Callers must verify the password with <see cref="PasswordHasher"/>
+        /// and then strip it with <see cref="ClearUserData"/> before returning the row.
+        /// </summary>
+        private async Task<Dictionary<string, object?>?> GetUserByPropertyAsync(
+            string propertyName,
+            string value)
         {
             var result = await _dataStore.GetPagedDataAsync(
                 nameof(Users),
                 null,
-                new FilterData(FilterData.FilterLogic.AND, new List<FilterData>()
-                {
-                    new(nameof(Users.Email), FilterData.FilterOperators.equal, userEmail, PropertyType.String),
-                    new(nameof(Users.Password), FilterData.FilterOperators.equal, application.EncryptionKey.ApplicationEncrypt(userPassword), PropertyType.String)
-                }),
+                new FilterData(propertyName, FilterData.FilterOperators.equal, value, PropertyType.String),
                 null, 1, 1);
 
-            return ClearUserData(application, result?.Count == 1 ? result.Single() : null);
-        }
-
-        private async Task<Dictionary<string, object?>?> GetUserByNameAndPasswordAsync(
-            DBWS_Application application,
-            string userName,
-            string userPassword)
-        {
-            var result = await _dataStore.GetPagedDataAsync(
-                nameof(Users),
-                null,
-                new FilterData(FilterData.FilterLogic.AND, new List<FilterData>()
-                {
-                    new(nameof(Users.Username), FilterData.FilterOperators.equal, userName, PropertyType.String),
-                    new(nameof(Users.Password), FilterData.FilterOperators.equal, application.EncryptionKey.ApplicationEncrypt(userPassword), PropertyType.String)
-                }),
-                null, 1, 1);
-
-            return ClearUserData(application, result?.Count == 1 ? result.Single() : null);
+            return result?.Count == 1 ? result.Single() : null;
         }
 
         private Dictionary<string, object?>? ClearUserData(
@@ -752,7 +750,8 @@ namespace Apilane.Api.Core
             {
                 var entity = application.Entities.Single(x => x.Name.Equals(nameof(Users)));
 
-                foreach (var property in entity.Properties.Where(x => x.Encrypted))
+                // The password is a one-way hash (never decryptable) and is removed below.
+                foreach (var property in entity.Properties.Where(x => x.Encrypted && !PasswordHasher.IsUsersPasswordProperty(entity.Name, x.Name)))
                 {
                     var propertyValue = drUser[property.Name];
                     if (propertyValue is not null)

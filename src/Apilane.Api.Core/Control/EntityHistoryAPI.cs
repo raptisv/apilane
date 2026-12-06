@@ -1,6 +1,7 @@
 ﻿using Apilane.Api.Core.Abstractions;
 using Apilane.Common;
 using Apilane.Common.Models;
+using Apilane.Common.Security;
 using Apilane.Common.Utilities;
 using Apilane.Data.Abstractions;
 using System;
@@ -60,9 +61,11 @@ namespace Apilane.Api.Core
 
             var entity = application.Entities.SingleOrDefault(x => x.Name.Equals(entityName, StringComparison.OrdinalIgnoreCase));
 
+            // The Users.Password column is a one-way hash, or a legacy value that must never be turned back
+            // into the password: it is never decrypted, in a snapshot either.
             var encryptedProperties = entity is null
                 ? new List<string>()
-                : entity.Properties.Where(x => x.Encrypted).Select(x => x.Name).ToList();
+                : entity.Properties.Where(x => x.Encrypted && !PasswordHasher.IsUsersPasswordProperty(entity.Name, x.Name)).Select(x => x.Name).ToList();
 
             if (encryptedProperties.Count == 0)
             {
